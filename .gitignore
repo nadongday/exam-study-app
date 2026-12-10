@@ -1,0 +1,57 @@
+# 공개 저장소에 절대 올리지 않는 것: 교재 원본, 문제 데이터, 학습 기록
+private/
+*.pdf
+**/packs/
+**/*backup*.json
+**/*백업*.json
+
+node_modules/
+app/node_modules/
+app/dist/
+.DS_Store
+
+# ── 비공개 작업 도구·개발 지침·설계 문서 (공개 대상: README.md, CHANGELOG.md, app/, .github/) ──
+pipeline/
+AGENTS.md
+CLAUDE.md
+ARCHITECTURE.md
+DATABASE_SCHEMA.md
+DATA_IMPORT_GUIDE.md
+PRD.md
+ROADMAP.md
+TEST_PLAN.md
+docs/private/
+
+# ── 학습 기록·문제 데이터로 보이는 파일 (어느 폴더에 있든) ──
+**/*question-pack*.json
+**/*study-record*.json
+**/*학습기록*.json
+**/*.sqlite
+**/*.db
+
+# ── 환경변수·API Key·인증정보 ──
+.env
+.env.*
+!.env.example
+*.local
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.keystore
+id_rsa*
+id_ed25519*
+credentials*.json
+*credentials*.json
+service-account*.json
+secrets*.json
+*.secret
+token*.txt
+
+# ── 편집기·OS 부산물 ──
+.vscode/
+.idea/
+Thumbs.db
+*.log
