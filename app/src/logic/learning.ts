@@ -194,6 +194,21 @@ export function dueReviews(
   return due.map((d) => d.id);
 }
 
+/** 하루 목표 문제 수의 허용 범위 */
+export const DAILY_GOAL_MIN = 5;
+export const DAILY_GOAL_MAX = 300;
+
+/**
+ * 입력 칸에 적은 하루 목표를 저장할 값으로 바꾼다.
+ * 입력하는 도중에는 고치지 않고, 입력을 마쳤을 때(칸을 벗어나거나 완료) 한 번만 범위에 맞춘다.
+ * 숫자가 아니거나 비어 있으면 null → 원래 값을 그대로 둔다.
+ */
+export function clampDailyGoal(raw: string): number | null {
+  const n = Number.parseInt(raw.replace(/[^0-9]/g, ''), 10);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(DAILY_GOAL_MAX, Math.max(DAILY_GOAL_MIN, n));
+}
+
 /** 오늘 학습: 복습 대상 우선, 부족하면 안 푼 문제로 채움 */
 export function todayPlan(
   progress: Map<string, QuestionProgress>,

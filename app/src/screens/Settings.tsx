@@ -5,6 +5,42 @@ import { saveSettings, useSettings } from '../data';
 import { importPack } from '../logic/pack';
 import { makeBackup, mergeBackup, previewMerge, type MergePreview } from '../logic/backup';
 import { ymd } from '../logic/dates';
+import { clampDailyGoal, DAILY_GOAL_MAX, DAILY_GOAL_MIN } from '../logic/learning';
+
+/**
+ * 하루 목표 입력 칸.
+ * 예전에는 한 글자 칠 때마다 바로 5 이상으로 고쳐 저장해서, 휴대폰에서 칸을 비우거나
+ * 두 자리 이상을 새로 입력할 수 없었다. 이제 입력하는 동안은 적은 그대로 두고,
+ * 칸을 벗어나거나 키보드의 완료/엔터를 누를 때 한 번만 5~300 범위로 맞춰 저장한다.
+ */
+function DailyGoalInput({ value }: { value: number }) {
+  const [draft, setDraft] = useState(String(value));
+  const commit = () => {
+    const n = clampDailyGoal(draft);
+    if (n === null) {
+      setDraft(String(value));
+      return;
+    }
+    setDraft(String(n));
+    if (n !== value) saveSettings({ dailyGoal: n });
+  };
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      enterKeyHint="done"
+      aria-label={`하루 목표 문제 수 (${DAILY_GOAL_MIN}~${DAILY_GOAL_MAX})`}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+      onFocus={(e) => e.target.select()}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+    />
+  );
+}
 
 async function readJsonFile(file: File): Promise<unknown> {
   return JSON.parse(await file.text());
@@ -66,7 +102,8 @@ export function SettingsScreen() {
       </label>
       <label className="field">
         <span>하루 목표 문제 수</span>
-        <input type="number" min={5} max={300} value={s.dailyGoal} onChange={(e) => saveSettings({ dailyGoal: Math.max(5, Number(e.target.value) || 40) })} />
+        <DailyGoalInput key={s.dailyGoal} value={s.dailyGoal} />
+        <span className="muted tiny">{DAILY_GOAL_MIN}~{DAILY_GOAL_MAX}문제. 입력 후 다른 곳을 누르거나 완료를 누르면 저장됩니다.</span>
       </label>
 
       <h2>화면</h2>

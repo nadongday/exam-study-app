@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { dueReviews, levelOf, nextInterval, progressMap, summarize, todayPlan } from '../src/logic/learning';
+import { clampDailyGoal, dueReviews, levelOf, nextInterval, progressMap, summarize, todayPlan } from '../src/logic/learning';
 import { addDays } from '../src/logic/dates';
 import { bySubject, overview } from '../src/logic/stats';
 import { scoreMock } from '../src/logic/mock';
@@ -117,6 +117,17 @@ describe('복습 예정일 (간격 반복)', () => {
     const plan = todayPlan(progressMap(attempts), qs, attempts, 3, addDays(DAY, 1));
     expect(plan.review).toEqual([q(1).id]);
     expect(plan.fresh).toEqual([q(2).id, q(3).id]);
+  });
+});
+
+describe('하루 목표 입력', () => {
+  it('입력을 마치면 5~300 범위로 맞추고, 비었거나 숫자가 아니면 원래 값을 둔다', () => {
+    expect(clampDailyGoal('100')).toBe(100);
+    expect(clampDailyGoal('3')).toBe(5);
+    expect(clampDailyGoal('999')).toBe(300);
+    expect(clampDailyGoal('')).toBeNull();
+    expect(clampDailyGoal('abc')).toBeNull();
+    expect(clampDailyGoal(' 60 ')).toBe(60);
   });
 });
 
