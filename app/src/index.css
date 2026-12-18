@@ -177,6 +177,9 @@ h3 { font-size: 0.95em; margin: 1em 0 0.4em; }
 .result.ng { background: var(--ng-soft); color: var(--ng); }
 .result strong { font-size: 1.15em; }
 .result.big { font-size: 1.15em; margin: 10px 0; }
+.result.study { background: var(--accent-soft); color: var(--accent); }
+/* 정답 확인 뒤 답 다시 고르기 */
+.revise { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
 .reasons { display: flex; flex-direction: column; gap: 6px; }
 .explain { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .explain.ai { border-color: var(--ai); border-style: dashed; }

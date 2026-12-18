@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { qdb, sdb, uuid } from '../db/db';
-import { recordAttempt } from '../data';
+import { recordAttempt, reviseAttempt } from '../data';
 import { STATE_LABEL, progressFor } from '../logic/learning';
 import type { Attempt, ErrorReason, Question } from '../types';
 import { QuestionView, ChoiceList } from '../components/QuestionView';
@@ -41,6 +41,7 @@ export function Solve({ sessionId, onExit }: { sessionId: string; onExit: () => 
     );
 
   const q = questions[index];
+  const study = session.mode === 'study';
   const answeredHere = new Map<string, Attempt>();
   for (const a of sessionAttempts.sort((x, y) => x.at.localeCompare(y.at))) answeredHere.set(a.questionId, a);
   const done = answeredHere.size;
@@ -61,11 +62,11 @@ export function Solve({ sessionId, onExit }: { sessionId: string; onExit: () => 
       <header className="solve-top">
         <button className="link" onClick={onExit} aria-label="나가기">✕</button>
         <button className="link solve-title" onClick={() => setShowGrid((v) => !v)}>
-          {index + 1} / {questions.length} <span className="muted">· 푼 문제 {done}</span> ▾
+          {index + 1} / {questions.length} <span className="muted">· {study ? '공부모드' : `푼 문제 ${done}`}</span> ▾
         </button>
         <span className="muted small">{session.title}</span>
       </header>
-      <div className="progress"><div style={{ width: `${(done / questions.length) * 100}%` }} /></div>
+      <div className="progress"><div style={{ width: `${((study ? index + 1 : done) / questions.length) * 100}%` }} /></div>
       {showGrid && (
         <div className="grid-jump">
           {questions.map((qq, i) => {
@@ -90,7 +91,7 @@ export function Solve({ sessionId, onExit }: { sessionId: string; onExit: () => 
         {index < questions.length - 1 ? (
           <button className="btn" onClick={() => go(index + 1)}>다음</button>
         ) : (
-          <button className="btn" onClick={finish}>학습 마치기</button>
+          <button className="btn" onClick={finish}>{study ? '공부 마치기' : '학습 마치기'}</button>
         )}
       </footer>
     </div>
@@ -111,9 +112,13 @@ function QuestionCard({
   const [selected, setSelected] = useState<number | null>(previous?.selected ?? null);
   const [attempt, setAttempt] = useState<Attempt | undefined>(previous);
   const [choicesShown, setChoicesShown] = useState(mode !== 'hidden-choices' || !!previous);
+  // 정답 확인 뒤 답 고치기 (예: 찍어서 맞힌 문제를 오답으로)
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const start = useRef(performance.now());
-  const revealed = !!attempt;
+  const study = mode === 'study';
+  const revealed = !!attempt || study;
 
   useEffect(() => {
     if (revealed) return;
@@ -134,6 +139,28 @@ function QuestionCard({
     setAttempt(a);
   };
 
+  if (study) {
+    // 공부모드: 문제와 정답·해설을 바로 보여 준다. 풀이 기록은 남기지 않는다.
+    return (
+      <main className="solve-body">
+        <QuestionView q={q} />
+        <ChoiceList q={q} selected={q.answer} reveal />
+        <AfterAnswer q={q} />
+      </main>
+    );
+  }
+
+  const saveRevision = async () => {
+    if (!attempt || selected === null) return;
+    setSaving(true);
+    try {
+      if (selected !== attempt.selected) setAttempt(await reviseAttempt(q, attempt, selected));
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <main className="solve-body">
       <QuestionView q={q} />
@@ -146,7 +173,7 @@ function QuestionCard({
         <ChoiceList
           q={q}
           selected={selected}
-          onSelect={revealed ? undefined : setSelected}
+          onSelect={!revealed || editing ? setSelected : undefined}
           reveal={revealed}
         />
       )}
@@ -158,12 +185,42 @@ function QuestionCard({
           </div>
         </div>
       )}
-      {revealed && attempt && <AfterAnswer q={q} attempt={attempt} onReason={(r) => setAttempt({ ...attempt, errorReason: r })} />}
+      {revealed && attempt && (
+        <div className="revise">
+          {editing ? (
+            <>
+              <p className="muted small">고칠 답을 누른 뒤 저장하세요. 정답·오답과 복습 일정이 다시 계산됩니다 (풀이 횟수는 그대로).</p>
+              <div className="row end">
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    setSelected(attempt.selected);
+                    setEditing(false);
+                  }}
+                >
+                  취소
+                </button>
+                <button className="btn primary" disabled={selected === null || saving} onClick={saveRevision}>
+                  고친 답으로 저장
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="row between">
+              <span className="muted small">{attempt.revisedAt ? '답을 고친 기록입니다.' : '찍어서 맞혔거나 잘못 눌렀다면'}</span>
+              <button className="btn ghost" onClick={() => setEditing(true)}>답 다시 고르기</button>
+            </div>
+          )}
+        </div>
+      )}
+      {revealed && attempt && !editing && (
+        <AfterAnswer q={q} attempt={attempt} onReason={(r) => setAttempt({ ...attempt, errorReason: r })} />
+      )}
     </main>
   );
 }
 
-function AfterAnswer({ q, attempt, onReason }: { q: Question; attempt: Attempt; onReason: (r: ErrorReason) => void }) {
+function AfterAnswer({ q, attempt, onReason }: { q: Question; attempt?: Attempt; onReason?: (r: ErrorReason) => void }) {
   const history = useLiveQuery(() => sdb.attempts.where('questionId').equals(q.id).toArray(), [q.id]);
   const note = useLiveQuery(() => sdb.notes.get(q.id), [q.id]);
   const bookmark = useLiveQuery(() => sdb.bookmarks.get(q.id), [q.id]);
@@ -174,20 +231,29 @@ function AfterAnswer({ q, attempt, onReason }: { q: Question; attempt: Attempt; 
   const state = p?.level;
 
   const setReason = async (r: ErrorReason) => {
+    if (!attempt) return;
     await sdb.attempts.update(attempt.id, { errorReason: r });
-    onReason(r);
+    onReason?.(r);
   };
 
   return (
     <section className="after">
-      <div className={`result ${attempt.correct ? 'ok' : 'ng'}`}>
-        <strong>{attempt.correct ? '정답' : attempt.selected === null ? '미응답' : '오답'}</strong>
-        <span>정답 {'①②③④'[q.answer - 1]}</span>
-        {state && <span className={`tag st-${state}`}>{STATE_LABEL[state]}</span>}
-        {attempt.nextDue && <span className="muted small">다음 복습 {attempt.nextDue}</span>}
-      </div>
+      {attempt ? (
+        <div className={`result ${attempt.correct ? 'ok' : 'ng'}`}>
+          <strong>{attempt.correct ? '정답' : attempt.selected === null ? '미응답' : '오답'}</strong>
+          <span>정답 {'①②③④'[q.answer - 1]}</span>
+          {state && <span className={`tag st-${state}`}>{STATE_LABEL[state]}</span>}
+          {attempt.nextDue && <span className="muted small">다음 복습 {attempt.nextDue}</span>}
+        </div>
+      ) : (
+        <div className="result study">
+          <strong>정답 {'①②③④'[q.answer - 1]}</strong>
+          {state && <span className={`tag st-${state}`}>{STATE_LABEL[state]}</span>}
+          <span className="muted small">공부모드는 풀이 기록에 들어가지 않습니다</span>
+        </div>
+      )}
 
-      {!attempt.correct && (
+      {attempt && !attempt.correct && (
         <div className="reasons">
           <span className="muted small">틀린 이유 (선택)</span>
           <div className="chips">

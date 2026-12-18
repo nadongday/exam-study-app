@@ -71,7 +71,8 @@ export interface QuestionPack {
 
 /** 예전 버전에서 고르던 확신도. 지금은 쓰지 않지만 옛 기록·백업을 그대로 읽기 위해 남겨 둔다. */
 export type Confidence = 'sure' | 'unsure' | 'guess';
-export type StudyMode = 'practice' | 'hidden-choices' | 'review' | 'mock';
+/** study = 공부모드(문제→답 보기). 풀이 기록을 남기지 않는다 */
+export type StudyMode = 'practice' | 'hidden-choices' | 'review' | 'mock' | 'study';
 
 /** 틀린 횟수로 구분하는 학습 상태 */
 export type LearningState =
@@ -109,6 +110,8 @@ export interface Attempt {
   nextDue?: string;
   errorReason?: ErrorReason;
   dataVersion: number;
+  /** 정답 확인 뒤 답을 고친 시각. 같은 풀이를 고친 것이므로 기록 수는 늘지 않는다 */
+  revisedAt?: string;
 }
 
 export interface StudySession {

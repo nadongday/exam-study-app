@@ -36,15 +36,16 @@ export function Practice({ nav }: { nav: Nav }) {
   pool.sort((a, b) => b.year - a.year || b.round - a.round || a.number - b.number);
   if (scope === 'random') pool = shuffle(pool);
 
-  const start = async () => {
+  const start = async (asStudy = false) => {
     if (!pool.length) return;
     const parts = [
+      asStudy ? '공부모드' : '',
       sessionKey === 'all' ? '전체 회차' : sessions.find((s) => s.key === sessionKey)?.label ?? sessionKey,
       subject === 'all' ? '' : subject,
       SCOPES.find((s) => s.key === scope)!.label,
-      mode === 'hidden-choices' ? '선택지 숨김' : '',
+      !asStudy && mode === 'hidden-choices' ? '선택지 숨김' : '',
     ].filter(Boolean);
-    const id = await startSession(mode, parts.join(' · '), pool.map((q) => q.id));
+    const id = await startSession(asStudy ? 'study' : mode, parts.join(' · '), pool.map((q) => q.id));
     nav({ tab: 'solve', sessionId: id });
   };
 
@@ -86,15 +87,18 @@ export function Practice({ nav }: { nav: Nav }) {
         ))}
       </div>
 
-      <h2>방식</h2>
+      <h2>방식 <span className="muted small">(문제 풀기에 적용)</span></h2>
       <div className="chips">
         <button className={`chip ${mode === 'practice' ? 'on' : ''}`} onClick={() => setMode('practice')}>일반 연습</button>
         <button className={`chip ${mode === 'hidden-choices' ? 'on' : ''}`} onClick={() => setMode('hidden-choices')}>선택지 숨김 (먼저 떠올리기)</button>
       </div>
 
       <div className="sticky-bottom">
-        <button className="btn primary wide" disabled={!pool.length} onClick={start}>
+        <button className="btn primary wide" disabled={!pool.length} onClick={() => start()}>
           {pool.length ? `${pool.length}문제 풀기` : '해당하는 문제가 없습니다'}
+        </button>
+        <button className="btn wide" disabled={!pool.length} onClick={() => start(true)}>
+          공부모드 (문제→답){pool.length ? ` · ${pool.length}문제` : ''}
         </button>
         <button className="btn ghost wide" onClick={() => nav({ tab: 'mock' })}>실전 모의고사 →</button>
       </div>

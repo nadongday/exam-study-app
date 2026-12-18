@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { qdb, sdb, uuid } from './db/db';
 import { progressMap, progressFor } from './logic/learning';
-import { nextInterval } from './logic/learning';
+import { nextInterval, revisedAttempt } from './logic/learning';
 import { addDays, dayOf } from './logic/dates';
 import { DEFAULT_SETTINGS, type Attempt, type Question, type Settings, type StudyMode, type StudySession } from './types';
 
@@ -68,5 +68,13 @@ export async function recordAttempt(args: {
     dataVersion: args.question.dataVersion,
   };
   await sdb.attempts.add(a);
+  return a;
+}
+
+/** 정답 확인 뒤 답을 고친다. 같은 풀이 기록을 고쳐 쓰므로 풀이 횟수는 그대로다. */
+export async function reviseAttempt(question: Question, attempt: Attempt, newSelected: number): Promise<Attempt> {
+  const history = await sdb.attempts.where('questionId').equals(question.id).toArray();
+  const a = revisedAttempt(attempt, question.answer, newSelected, history);
+  await sdb.attempts.put(a);
   return a;
 }

@@ -194,6 +194,26 @@ export function dueReviews(
   return due.map((d) => d.id);
 }
 
+/**
+ * 정답 확인 뒤 답을 고친다(예: 찍어서 맞힌 문제를 오답으로).
+ * 같은 풀이 기록 하나를 고치는 것이므로 풀이 횟수는 늘지 않는다.
+ * 다음 복습일은 이 풀이 이전 기록만으로 다시 계산한다.
+ */
+export function revisedAttempt(attempt: Attempt, answer: number, newSelected: number, history: Attempt[], now = new Date().toISOString()): Attempt {
+  const before = history.filter((a) => a.id !== attempt.id && a.at < attempt.at);
+  const p = progressFor(attempt.questionId, before);
+  const correct = newSelected === answer;
+  const interval = nextInterval(correct, p ? p.interval : null, p ? p.wrong : 0);
+  return {
+    ...attempt,
+    selected: newSelected,
+    correct,
+    nextDue: addDays(dayOf(attempt.at), interval),
+    errorReason: correct ? undefined : attempt.errorReason,
+    revisedAt: now,
+  };
+}
+
 /** 하루 목표 문제 수의 허용 범위 */
 export const DAILY_GOAL_MIN = 5;
 export const DAILY_GOAL_MAX = 300;

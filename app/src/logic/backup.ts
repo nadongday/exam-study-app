@@ -71,7 +71,7 @@ export async function previewMerge(db: StudyDB, raw: unknown): Promise<MergePrev
 
 /**
  * 백업 합치기. 기존 기록은 지우지 않는다.
- * - 풀이 이력: 같은 ID는 한 번만 (중복 방지)
+ * - 풀이 이력: 같은 ID는 한 번만 (중복 방지). 단, 답을 나중에 고친 기록(revisedAt)은 고친 쪽으로
  * - 학습 세션·모의고사: 더 최근에 갱신된 쪽
  * - 메모: 더 최근에 수정된 쪽
  * - 설정: 현재 기기 설정 유지
@@ -84,6 +84,12 @@ export async function mergeBackup(db: StudyDB, raw: unknown) {
     async () => {
       const have = new Set(await db.attempts.toCollection().primaryKeys());
       await db.attempts.bulkAdd(b.data.attempts.filter((a) => !have.has(a.id)));
+      // 같은 풀이를 다른 기기에서 나중에 고쳤으면(답 수정) 고친 쪽으로 맞춘다
+      for (const a of b.data.attempts) {
+        if (!have.has(a.id) || !a.revisedAt) continue;
+        const old = await db.attempts.get(a.id);
+        if (old && (old.revisedAt ?? '') < a.revisedAt) await db.attempts.put(a);
+      }
       for (const s of b.data.studySessions) {
         const old = await db.studySessions.get(s.id);
         if (!old || old.updatedAt < s.updatedAt) await db.studySessions.put(s);

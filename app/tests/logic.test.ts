@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { clampDailyGoal, dueReviews, levelOf, nextInterval, progressMap, summarize, todayPlan } from '../src/logic/learning';
+import { clampDailyGoal, revisedAttempt, dueReviews, levelOf, nextInterval, progressMap, summarize, todayPlan } from '../src/logic/learning';
 import { addDays } from '../src/logic/dates';
 import { bySubject, overview } from '../src/logic/stats';
 import { scoreMock } from '../src/logic/mock';
@@ -120,6 +120,34 @@ describe('복습 예정일 (간격 반복)', () => {
   });
 });
 
+describe('정답 확인 뒤 답 고치기', () => {
+  it('찍어서 맞힌 문제를 오답으로 고치면 오답·다음 날 복습이 되고 풀이 횟수는 그대로다', () => {
+    const first = att('x', DAY, true); // 정답 2번을 골라 맞힘
+    const fixed = revisedAttempt(first, 2, 1, [first], '2026-12-01T10:05:00');
+    expect(fixed.id).toBe(first.id);
+    expect(fixed.correct).toBe(false);
+    expect(fixed.selected).toBe(1);
+    expect(fixed.nextDue).toBe(addDays(DAY, 1));
+    expect(fixed.revisedAt).toBe('2026-12-01T10:05:00');
+    const p = progressMap([fixed]).get('x')!;
+    expect(p.total).toBe(1);
+    expect(p.wrong).toBe(1);
+    expect(p.level).toBe('wrong-1');
+  });
+  it('다음 복습일은 그 풀이 이전 기록만으로 다시 계산한다', () => {
+    const w1 = att('y', DAY, false);
+    const w2 = att('y', addDays(DAY, 1), false);
+    const now = att('y', addDays(DAY, 2), true);
+    // 이미 2번 틀린 문제를 이번에 고쳐서 오답 처리 → 3회째 오답이므로 당일 다시
+    const fixed = revisedAttempt(now, 2, 3, [w1, w2, now]);
+    expect(fixed.nextDue).toBe(addDays(DAY, 2));
+    // 오답을 정답으로 고치면 틀린 이유는 지운다
+    const back = revisedAttempt({ ...fixed, errorReason: 'calc' }, 2, 2, [w1, w2, fixed]);
+    expect(back.correct).toBe(true);
+    expect(back.errorReason).toBeUndefined();
+  });
+});
+
 describe('하루 목표 입력', () => {
   it('입력을 마치면 5~300 범위로 맞추고, 비었거나 숫자가 아니면 원래 값을 둔다', () => {
     expect(clampDailyGoal('100')).toBe(100);
@@ -231,5 +259,21 @@ describe('문제 팩과 학습 기록 보존', () => {
     await mergeBackup(other, backup);
     expect(await other.attempts.count()).toBe(3);
     expect((await previewMerge(other, backup)).dupAttempts).toBe(2);
+  });
+
+  it('다른 기기에서 나중에 답을 고친 기록은 합칠 때 고친 쪽으로 맞춰진다', async () => {
+    const a = att('a', DAY, true);
+    await sdb.attempts.add(a);
+    const other = new StudyDB(`s-${uuid()}`);
+    await other.attempts.add(a);
+    await sdb.attempts.put(revisedAttempt(a, 2, 1, [a], '2026-12-01T11:00:00'));
+    await mergeBackup(other, await makeBackup(sdb, 'PC'));
+    expect((await other.attempts.get(a.id))!.correct).toBe(false);
+    expect(await other.attempts.count()).toBe(1);
+    // 고치기 전 백업을 나중에 합쳐도 고친 기록이 되돌아가지 않는다
+    const old = new StudyDB(`s-${uuid()}`);
+    await old.attempts.add(a);
+    await mergeBackup(other, await makeBackup(old, '폰'));
+    expect((await other.attempts.get(a.id))!.correct).toBe(false);
   });
 });
